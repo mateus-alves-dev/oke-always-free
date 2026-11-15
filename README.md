@@ -154,13 +154,12 @@ kubectl get svc traefik -n traefik   # EXTERNAL-IP é o IP público do LB
 Cada aplicação é publicada por um `Ingress`. Aponte o DNS de cada domínio para o IP do LB antes de testar:
 
 ```bash
-kubectl apply -f k8s/apps/   # exemplos hello-oke e whoami
 kubectl get ingress
 ```
 
 O Traefik é a IngressClass padrão e está no namespace `traefik`; o dashboard não é exposto no LB (use `kubectl port-forward -n traefik svc/traefik 8080:8080` e acesse `http://localhost:8080/dashboard`).
 
-Para publicar uma nova aplicação, crie Deployment + `Service` do tipo **ClusterIP** + `Ingress` com `host: seu.dominio`. Os arquivos em `k8s/apps/` servem de modelo.
+As aplicações reais (`autocommerce` e `pontto`) são gerenciadas fora deste repositório. Para publicar uma nova aplicação, crie Deployment + `Service` do tipo **ClusterIP** + `Ingress` com `host: seu.dominio`. O `k8s/apps/mysql-client.yaml` é um Job de diagnóstico do MySQL, não um modelo de aplicação web.
 
 O OCI CCM também cria regras de ingresso na security list da subnet privada (NodePorts do Traefik e porta 10256 do kube-proxy, com origem no CIDR do LoadBalancer). Por isso `oci_core_security_list.private` declara `ignore_changes = [ingress_security_rules]`: sem isso, cada `terraform apply` removeria essas regras e o CCM as recriaria logo depois.
 
@@ -173,7 +172,7 @@ Para conferir que o LB continua dentro da franquia (um único LB flexível de 10
 Avisos de custo:
 
 - **Nunca crie um segundo `Service` do tipo `LoadBalancer`.** Um segundo LB sai da franquia e ainda divide o roteamento por host entre dois IPs.
-- HTTPS não está configurado: o Traefik responde na porta 443 com certificado próprio. Para certificados válidos (Let's Encrypt), instale o cert-manager; isso exige um domínio real apontando para o LB.
+- O `cert-manager` está instalado no cluster e emite certificados Let's Encrypt para os `Ingress` das aplicações; ele não é provisionado pelo Terraform. Os certificados dependem de um domínio real apontando para o LB.
 - A banda de 10 Mbps do LB é compartilhada por todas as aplicações.
 
 Use imagens de contêiner `linux/arm64` nos workers A1. Instâncias A1 inativas podem ser recuperadas pela Oracle com base em métricas de CPU, rede e memória; a simples presença de um pod não impede isso. Consulte a [política de recuperação](https://docs.oracle.com/pt-br/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm).
