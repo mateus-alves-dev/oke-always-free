@@ -20,6 +20,11 @@ terraform destroy
 export KUBECONFIG=$(terraform output -raw kubeconfig_path)
 kubectl get nodes
 
+# Default path is the PRIVATE endpoint through Cloudflare WARP (`oke-free-private`
+# context in ~/.kube/config). Re-run after recreating the cluster:
+./scripts/use-warp-kubeconfig.sh
+kubectl get nodes
+
 # List available K8s versions (use to update kubernetes_version):
 oci ce cluster-options get --cluster-option-id all \
   --query 'data."kubernetes-versions"' --raw-output

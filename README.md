@@ -57,16 +57,20 @@ Para o acesso público inicial ou de emergência, se `kubectl` parar de conectar
 
 Para administrar o cluster e o MySQL sem atualizar seu IP dinâmico, configure o [guia do Cloudflare Tunnel e WARP](k8s/cloudflare/README.md). O WARP no computador conecta a um túnel com duas réplicas de `cloudflared` nos workers existentes. As únicas rotas privadas são os IPs `/32` da API OKE e do MySQL, com políticas por usuário e porta no Gateway.
 
-Após configurar o painel, implantar o túnel e conectar o WARP:
+Após configurar o painel, implantar o túnel e conectar o WARP, registre o endpoint privado como contexto padrão do `kubectl`:
 
 ```bash
-export KUBECONFIG="$(terraform output -raw kubeconfig_private_path)"
-kubectl get nodes
+./scripts/use-warp-kubeconfig.sh   # contexto oke-free-private -> 10.0.0.85:6443
+kubectl get nodes                  # vale de qualquer diretório, sem exportar KUBECONFIG
 mysql --protocol=TCP --host="$(terraform output -raw mysql_ip)" --port=3306 \
   --user="$(terraform output -raw mysql_admin_username)" --ssl-mode=REQUIRED -p
 ```
 
+O script lê `kubeconfig-private`, grava uma cópia com nomes fixos (`oke-free-private`) em `~/.kube/config` — com backup do arquivo e sem tocar nos outros contextos — e deixa essa cópia como contexto atual. Assim o `kubectl` não depende do seu IP público nem de `export KUBECONFIG` por terminal. Rode-o novamente depois de recriar o cluster; para um uso pontual, `export KUBECONFIG="$(terraform output -raw kubeconfig_private_path)"` continua funcionando.
+
 O Terraform gera os dois kubeconfigs com permissão `0600`. O público continua restrito a `api_allowed_cidrs` para recuperação. O túnel não cria VM, volume, Ingress ou LoadBalancer; as regras atuais dos NSGs já permitem que os workers alcancem a API e o banco. Autenticação OCI/RBAC e credenciais MySQL continuam obrigatórias. O token do túnel é criado separadamente em um Secret Kubernetes e não passa pelo Terraform.
+
+O WARP opera em modo *include*: apenas os IPs `/32` da API privada e do MySQL passam pelo túnel. O endpoint **público** `cluster_endpoint` continua saindo direto pela sua operadora, então o WARP não substitui `api_allowed_cidrs` para o kubeconfig público nem para o Bastion. Se o WARP estiver desconectado, o contexto `oke-free-private` fica sem resposta; o contexto público gerado pelo OKE permanece em `~/.kube/config` como fallback e exige o IP atual na lista (`kubectl config use-context context-oke-free-<sufixo>`).
 
 ## Acesso ao MySQL
 
