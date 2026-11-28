@@ -1,0 +1,6 @@
+# Scale set de deploy do Prompt Expert (usado com runner-scale-set-shared-values.yaml).
+githubConfigUrl: "https://github.com/mateus-alves-dev/prompt-expert"
+runnerScaleSetName: prompt-expert-deploy
+template:
+  spec:
+    serviceAccountName: prompt-expert-deployer

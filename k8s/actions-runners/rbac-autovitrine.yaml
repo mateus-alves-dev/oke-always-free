@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: autovitrine-deployer
+  namespace: arc-runners
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: autovitrine-deployer
+  namespace: autocommerce
+rules:
+  - apiGroups: [""]
+    resourceNames: ["autocommerce-config", "autocommerce-nginx"]
+    resources: ["configmaps"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resourceNames: ["autocommerce-nginx"]
+    resources: ["configmaps"]
+    verbs: ["patch"]
+  - apiGroups: [""]
+    resourceNames: ["autocommerce-domains"]
+    resources: ["serviceaccounts"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses", "networkpolicies"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["issuers"]
+    verbs: ["get", "create", "patch"]
+  - apiGroups: ["traefik.io"]
+    resources: ["tlsoptions"]
+    verbs: ["get", "create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: autovitrine-deployer
+  namespace: autocommerce
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: autovitrine-deployer
+subjects:
+  - kind: ServiceAccount
+    name: autovitrine-deployer
+    namespace: arc-runners

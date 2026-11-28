@@ -1,0 +1,49 @@
+# Values compartilhados para os runner scale sets do ARC no OKE Always Free.
+#
+# - minRunners: 0 evita pods ociosos fora dos deploys.
+# - maxRunners: 1 serializa os deploys por repositório dentro da capacidade
+#   dos dois workers VM.Standard.A1.Flex (2 OCPU / 12 GB no total).
+# - listenerTemplate usa requests mínimos para comportar os listeners dos
+#   repositórios sem esgotar o budget de CPU dos nós.
+minRunners: 0
+maxRunners: 1
+githubConfigSecret: oke-arc-github
+
+controllerServiceAccount:
+  namespace: arc-systems
+  name: arc-controller
+
+listenerTemplate:
+  spec:
+    containers:
+      - name: listener
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+
+template:
+  spec:
+    containers:
+      - name: runner
+        # Imagem oficial multi-arch (linux/arm64 para os workers A1).
+        image: ghcr.io/actions/actions-runner:latest
+        command: ["/home/runner/run.sh"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 400m
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]

@@ -72,6 +72,10 @@ O Terraform gera os dois kubeconfigs com permissão `0600`. O público continua 
 
 O WARP opera em modo *include*: apenas os IPs `/32` da API privada e do MySQL passam pelo túnel. O endpoint **público** `cluster_endpoint` continua saindo direto pela sua operadora, então o WARP não substitui `api_allowed_cidrs` para o kubeconfig público nem para o Bastion. Se o WARP estiver desconectado, o contexto `oke-free-private` fica sem resposta; o contexto público gerado pelo OKE permanece em `~/.kube/config` como fallback e exige o IP atual na lista (`kubectl config use-context context-oke-free-<sufixo>`).
 
+## Deploy contínuo com GitHub Actions (ARC)
+
+Para automatizar os deploys das aplicações pelo GitHub Actions sem abrir a porta `6443` do OKE para a internet, o cluster usa o **Actions Runner Controller (ARC)** no namespace `arc-systems` / `arc-runners` com `minRunners: 0` e uma `ServiceAccount` de privilégio mínimo por aplicação (`autovitrine-deploy`, `pontto-deploy`, `prompt-expert-deploy`). Siga o [guia do ARC](k8s/actions-runners/README.md) e execute `./scripts/install-arc-runners.sh` após criar o Secret `oke-arc-github`.
+
 ## Acesso ao MySQL
 
 O endpoint do MySQL tem **somente IP privado**. A subnet privada não herda as regras de entrada da lista padrão da VCN. O NSG do banco aceita TCP/3306 apenas do NSG dos workers (pods do cluster) e do IP privado do Bastion. A porta MySQL X Protocol (33060) não está liberada. Uma política IAM específica permite que o próprio serviço MySQL associe seu VNIC a esse NSG.
