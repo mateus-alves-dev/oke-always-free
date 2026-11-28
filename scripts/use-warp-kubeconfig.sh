@@ -63,14 +63,33 @@ for argumento in doc["users"][0]["user"]["exec"].get("args", []):
     print(argumento)
 ')
 
+exec_envs=(--exec-env="SUPPRESS_LABEL_WARNING=True")
+while IFS= read -r env_par; do
+  exec_envs+=(--exec-env="$env_par")
+done < <(DADOS="$dados" python3 -c '
+import json, os
+doc = json.loads(os.environ["DADOS"])
+for item in doc["users"][0]["user"]["exec"].get("env") or []:
+    nome = item.get("name", "")
+    if nome and nome != "SUPPRESS_LABEL_WARNING":
+        valor = item.get("value", "")
+        print(f"{nome}={valor}")
+')
+
 ca_file=$(mktemp -t oke-ca)
 trap 'rm -f "$ca_file"' EXIT
 printf '%s' "$ca" | python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > "$ca_file"
 
 mkdir -p "$(dirname "$alvo")"
 if [ -f "$alvo" ]; then
-  backup="$alvo.bak.$(date +%Y%m%d-%H%M%S)"
+  # Mantém o backup fora de ~/.kube para evitar que o Freelens/Lens importe
+  # arquivos .bak como clusters duplicados.
+  backup_dir="${KUBECONFIG_BACKUP_DIR:-$HOME/.kube-backups}"
+  mkdir -p "$backup_dir"
+  chmod 700 "$backup_dir"
+  backup="$backup_dir/$(basename "$alvo").bak.$(date +%Y%m%d-%H%M%S)"
   cp "$alvo" "$backup"
+  chmod 600 "$backup"
   echo "Backup do kubeconfig: $backup"
 fi
 
@@ -83,7 +102,8 @@ kubectl config set-credentials "$usuario" \
   --exec-command="$exec_cmd" \
   --exec-api-version="$exec_api" \
   --exec-interactive-mode="$exec_modo" \
-  ${exec_flags[@]+"${exec_flags[@]}"} >/dev/null
+  ${exec_flags[@]+"${exec_flags[@]}"} \
+  ${exec_envs[@]+"${exec_envs[@]}"} >/dev/null
 
 kubectl config set-context "$contexto" \
   --cluster="$cluster" \
