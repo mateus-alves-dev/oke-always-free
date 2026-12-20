@@ -61,9 +61,9 @@ O script:
 ./scripts/sync-grafana-cloud.sh
 ```
 
-O script descobre automaticamente os UIDs dos datasources Prometheus, Loki e Tempo da stack, cria a pasta **OKE Always Free**, configura o Contact Point de e-mail (`oke-alert-email`), ajusta a Notification Policy padrão, aplica os 3 grupos de regras (`oke-availability`, `oke-resources`, `oke-errors`) e importa todos os 7 dashboards de `k8s/monitoring/grafana/dashboard-*.json` (use `--dashboards-only` para atualizar só os dashboards):
+O script descobre automaticamente os UIDs dos datasources Prometheus, Loki e Tempo da stack, cria a pasta **OKE Always Free**, configura o Contact Point de e-mail (`oke-alert-email`), ajusta a Notification Policy padrão, aplica os 3 grupos de regras (`oke-availability`, `oke-resources`, `oke-errors`) e importa todos os 8 dashboards de `k8s/monitoring/grafana/dashboard-*.json` (use `--dashboards-only` para atualizar só os dashboards):
 
-- Infraestrutura: **Traefik** (`oke-traefik-overview`) e **MySQL HeatWave** (`oke-mysql-heatwave`).
+- Infraestrutura: **Cluster Kubernetes** (`oke-cluster-overview`), **Traefik** (`oke-traefik-overview`) e **MySQL HeatWave** (`oke-mysql-heatwave`).
 - Aplicações: **AutoVitrine** (`oke-app-autovitrine`), **Invest AI** (`oke-app-invest-ai`), **Pontto** (`oke-app-pontto`), **Prompt Expert** (`oke-app-prompt-expert`) e **Zap Agent** (`oke-app-zap-agent`).
 
 Após rodar o script, abra **Alerting → Contact points → oke-alert-email → Edit → Test** na UI do Grafana Cloud para confirmar a entrega na sua caixa de entrada.

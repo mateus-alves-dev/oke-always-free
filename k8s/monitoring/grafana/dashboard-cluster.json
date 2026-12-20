@@ -1,0 +1,651 @@
+{
+  "uid": "oke-cluster-overview",
+  "title": "Cluster Kubernetes — OKE Always Free",
+  "description": "Saúde e capacidade dos nós ARM64 (A1.Flex), alocação (Requests/Limits vs Alocável), CPU throttling, workloads (Deployments, Pods, HPAs), DaemonSets, rede dos nós, Kubelet e eventos Kubernetes.",
+  "tags": ["oke", "kubernetes", "cluster"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "node",
+        "label": "Node",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+        "query": "label_values(kube_node_info{cluster=\"oke-free\"}, node)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "namespace",
+        "label": "Namespace",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+        "query": "label_values(kube_namespace_status_phase{cluster=\"oke-free\"}, namespace)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Nodes Ready",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kube_node_status_condition{cluster=\"oke-free\",node=~\"$node\",condition=\"Ready\",status=\"true\"}) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "green", "value": 2 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "CPU do Cluster (%)",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - avg(rate(node_cpu_seconds_total{cluster=\"oke-free\",instance=~\"$node\",mode=\"idle\"}[$__rate_interval]))) * 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 70 },
+              { "color": "red", "value": 85 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Memória do Cluster (%)",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - (sum(node_memory_MemAvailable_bytes{cluster=\"oke-free\",instance=~\"$node\"}) / sum(node_memory_MemTotal_bytes{cluster=\"oke-free\",instance=~\"$node\"}))) * 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 85 },
+              { "color": "red", "value": 92 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Disco Raiz (/) Máx (%)",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max((1 - (node_filesystem_avail_bytes{cluster=\"oke-free\",instance=~\"$node\",mountpoint=\"/\",fstype!~\"tmpfs|ramfs\"} / node_filesystem_size_bytes{cluster=\"oke-free\",instance=~\"$node\",mountpoint=\"/\",fstype!~\"tmpfs|ramfs\"})) * 100)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 75 },
+              { "color": "red", "value": 85 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Pods Running",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(kube_pod_status_phase{cluster=\"oke-free\",namespace=~\"$namespace\",phase=\"Running\"}) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Restarts (24h)",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(kube_pod_container_status_restarts_total{cluster=\"oke-free\",namespace=~\"$namespace\"}[24h])) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 100,
+      "type": "row",
+      "title": "Saúde e Recursos dos Nós (ARM A1.Flex)",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 4 },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "CPU por Node (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - avg by (instance) (rate(node_cpu_seconds_total{cluster=\"oke-free\",instance=~\"$node\",mode=\"idle\"}[$__rate_interval]))) * 100",
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Memória Usada por Node (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - (node_memory_MemAvailable_bytes{cluster=\"oke-free\",instance=~\"$node\"} / node_memory_MemTotal_bytes{cluster=\"oke-free\",instance=~\"$node\"})) * 100",
+          "legendFormat": "{{instance}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Disco Raiz (/) Usado por Node (%)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(1 - (node_filesystem_avail_bytes{cluster=\"oke-free\",instance=~\"$node\",mountpoint=\"/\",fstype!~\"tmpfs|ramfs\"} / node_filesystem_size_bytes{cluster=\"oke-free\",instance=~\"$node\",mountpoint=\"/\",fstype!~\"tmpfs|ramfs\"})) * 100",
+          "legendFormat": "{{instance}} (/)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Tráfego de Rede por Node (Rx / Tx)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance) (rate(node_network_receive_bytes_total{cluster=\"oke-free\",instance=~\"$node\",device!~\"lo|veth.*|cni.*|flannel.*|cali.*|docker.*|br-.*|cilium.*|lxc.*\"}[$__rate_interval]))",
+          "legendFormat": "RX {{instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{cluster=\"oke-free\",instance=~\"$node\",device!~\"lo|veth.*|cni.*|flannel.*|cali.*|docker.*|br-.*|cilium.*|lxc.*\"}[$__rate_interval]))",
+          "legendFormat": "TX {{instance}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "Bps" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Condições dos Nós (Ready e Pressões)",
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (node, condition) (kube_node_status_condition{cluster=\"oke-free\",node=~\"$node\",condition=~\"Ready|MemoryPressure|DiskPressure|PIDPressure\",status=\"true\"})",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "Capacidade e Comprometimento (Requests / Limits vs Alocável)",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 25 },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "CPU: Uso Real vs Requests vs Limits vs Alocável (cores)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 26 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(container_cpu_usage_seconds_total{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[$__rate_interval]))",
+          "legendFormat": "Uso Real"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(kube_pod_container_resource_requests{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",resource=\"cpu\"} * on(namespace, pod) group_left() (max by (namespace, pod) (kube_pod_status_phase{cluster=\"oke-free\",namespace=~\"$namespace\",phase=~\"Pending|Running\"}) == 1))",
+          "legendFormat": "Requests"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(kube_pod_container_resource_limits{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",resource=\"cpu\"} * on(namespace, pod) group_left() (max by (namespace, pod) (kube_pod_status_phase{cluster=\"oke-free\",namespace=~\"$namespace\",phase=~\"Pending|Running\"}) == 1))",
+          "legendFormat": "Limits"
+        },
+        {
+          "refId": "D",
+          "expr": "sum(kube_node_status_allocatable{cluster=\"oke-free\",node=~\"$node\",resource=\"cpu\"})",
+          "legendFormat": "Alocável"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 3 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Memória: Working Set vs Requests vs Limits vs Alocável",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 26 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(container_memory_working_set_bytes{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"})",
+          "legendFormat": "Working Set"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(kube_pod_container_resource_requests{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",resource=\"memory\"} * on(namespace, pod) group_left() (max by (namespace, pod) (kube_pod_status_phase{cluster=\"oke-free\",namespace=~\"$namespace\",phase=~\"Pending|Running\"}) == 1))",
+          "legendFormat": "Requests"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(kube_pod_container_resource_limits{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",resource=\"memory\"} * on(namespace, pod) group_left() (max by (namespace, pod) (kube_pod_status_phase{cluster=\"oke-free\",namespace=~\"$namespace\",phase=~\"Pending|Running\"}) == 1))",
+          "legendFormat": "Limits"
+        },
+        {
+          "refId": "D",
+          "expr": "sum(kube_node_status_allocatable{cluster=\"oke-free\",node=~\"$node\",resource=\"memory\"})",
+          "legendFormat": "Alocável"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "CPU por Namespace (cores)",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 34 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (namespace) (rate(container_cpu_usage_seconds_total{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[$__rate_interval]))",
+          "legendFormat": "{{namespace}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 3 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Memória Working Set por Namespace",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 34 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (namespace) (container_memory_working_set_bytes{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"})",
+          "legendFormat": "{{namespace}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "CPU Throttling por Namespace (%)",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 34 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum by (namespace) (increase(container_cpu_cfs_throttled_periods_total{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[5m])) / clamp_min(sum by (namespace) (increase(container_cpu_cfs_periods_total{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[5m])), 1)",
+          "legendFormat": "{{namespace}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "decimals": 1 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "Workloads, Pods e Estabilidade",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Pods por Fase",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 42 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (phase) (kube_pod_status_phase{cluster=\"oke-free\",namespace=~\"$namespace\"})",
+          "legendFormat": "{{phase}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Top 10 Pods por Memória (Working Set)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 42 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}))",
+          "legendFormat": "{{namespace}}/{{pod}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "bytes" },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Top 10 Pods por CPU (cores)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{cluster=\"oke-free\",node=~\"$node\",namespace=~\"$namespace\",container!=\"\",container!=\"POD\"}[$__rate_interval])))",
+          "legendFormat": "{{namespace}}/{{pod}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 3 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "HPA — Réplicas Atuais vs Máximo",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{cluster=\"oke-free\",namespace=~\"$namespace\"})",
+          "legendFormat": "atual {{namespace}}/{{horizontalpodautoscaler}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (namespace, horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{cluster=\"oke-free\",namespace=~\"$namespace\"})",
+          "legendFormat": "máx {{namespace}}/{{horizontalpodautoscaler}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Deployments — Réplicas Indisponíveis",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 56 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (namespace, deployment) (kube_deployment_spec_replicas{cluster=\"oke-free\",namespace=~\"$namespace\"}) - max by (namespace, deployment) (kube_deployment_status_replicas_available{cluster=\"oke-free\",namespace=~\"$namespace\"})",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Containers com Restarts (24h)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 56 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(15, sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{cluster=\"oke-free\",namespace=~\"$namespace\"}[24h]))) > 0",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 3 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 103,
+      "type": "row",
+      "title": "DaemonSets, Kubelet e Eventos Kubernetes",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 63 },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "DaemonSets — Réplicas Prontas vs Desejadas",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 64 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (namespace, daemonset) (kube_daemonset_status_number_ready{cluster=\"oke-free\",namespace=~\"$namespace\"}) and max by (namespace, daemonset) (kube_daemonset_status_desired_number_scheduled{cluster=\"oke-free\",namespace=~\"$namespace\"}) > 0",
+          "legendFormat": "prontas {{namespace}}/{{daemonset}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max by (namespace, daemonset) (kube_daemonset_status_desired_number_scheduled{cluster=\"oke-free\",namespace=~\"$namespace\"}) > 0",
+          "legendFormat": "desejadas {{namespace}}/{{daemonset}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Kubelet — Pods/Containers Ativos e Erros de Runtime",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 64 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kubelet_running_pods{cluster=\"oke-free\",node=~\"$node\"}",
+          "legendFormat": "pods {{node}}"
+        },
+        {
+          "refId": "B",
+          "expr": "kubelet_running_containers{cluster=\"oke-free\",node=~\"$node\",container_state=\"running\"}",
+          "legendFormat": "containers {{node}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (node) (increase(kubelet_runtime_operations_errors_total{cluster=\"oke-free\",node=~\"$node\"}[5m]))",
+          "legendFormat": "erros runtime (5m) {{node}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "short", "decimals": 0 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "logs",
+      "title": "Eventos Kubernetes — Warnings (Loki)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 71 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{cluster=\"oke-free\", source=\"kubernetes-events\", level=\"Warning\"}"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    }
+  ]
+}

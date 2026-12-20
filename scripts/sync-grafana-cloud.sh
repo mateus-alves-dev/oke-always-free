@@ -3,7 +3,7 @@
 # - Pasta "OKE Always Free" (uid: oke-always-free)
 # - Contact Point de e-mail ("oke-alert-email") + Notification Policy padrão
 # - Regras de alerta em k8s/monitoring/grafana/alert-rules.json
-# - Dashboards Traefik e MySQL HeatWave em k8s/monitoring/grafana/
+# - Dashboards em k8s/monitoring/grafana/ (Cluster, Traefik, MySQL HeatWave e aplicações)
 set +x
 set -euo pipefail
 
