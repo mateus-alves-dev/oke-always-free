@@ -30,7 +30,7 @@ api:
 
 resources:
   requests:
-    cpu: 50m
+    cpu: 20m
     memory: 64Mi
   limits:
     cpu: 300m

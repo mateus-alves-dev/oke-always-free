@@ -84,11 +84,16 @@ collectors:
         dockercontainers: false
       resources:
         requests:
-          cpu: 30m
+          cpu: 10m
           memory: 96Mi
         limits:
           cpu: 250m
           memory: 256Mi
+    configReloader:
+      resources:
+        requests:
+          cpu: 2m
+          memory: 50Mi
 
   alloy-cluster:
     presets: [singleton, otel-receiver]
@@ -100,18 +105,23 @@ collectors:
     alloy:
       resources:
         requests:
-          cpu: 50m
+          cpu: 10m
           memory: 160Mi
         limits:
           cpu: 350m
           memory: 384Mi
+    configReloader:
+      resources:
+        requests:
+          cpu: 2m
+          memory: 50Mi
 
 telemetryServices:
   kube-state-metrics:
     deploy: true
     resources:
       requests:
-        cpu: 10m
+        cpu: 5m
         memory: 32Mi
       limits:
         cpu: 100m
@@ -123,7 +133,7 @@ alloy-operator:
   deploy: true
   resources:
     requests:
-      cpu: 10m
+      cpu: 5m
       memory: 32Mi
     limits:
       cpu: 100m

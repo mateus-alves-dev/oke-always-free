@@ -52,7 +52,7 @@ spec:
                   key: MYSQL_PASSWORD
           resources:
             requests:
-              cpu: 50m
+              cpu: 10m
               memory: 64Mi
             limits:
               cpu: 250m

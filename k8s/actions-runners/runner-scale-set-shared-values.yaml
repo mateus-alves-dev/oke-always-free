@@ -19,7 +19,7 @@ listenerTemplate:
       - name: listener
         resources:
           requests:
-            cpu: 10m
+            cpu: 5m
             memory: 32Mi
           limits:
             cpu: 100m
@@ -38,7 +38,7 @@ template:
         command: ["/home/runner/run.sh"]
         resources:
           requests:
-            cpu: 50m
+            cpu: 15m
             memory: 128Mi
           limits:
             cpu: 400m
