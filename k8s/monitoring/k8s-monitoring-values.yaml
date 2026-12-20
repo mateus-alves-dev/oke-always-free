@@ -1,0 +1,310 @@
+# Values para o chart grafana/k8s-monitoring (versão 4.6.4) no OKE Always Free.
+#
+# Arquitetura enxuta para caber nos 2 workers ARM (1 OCPU / 6 GB cada) e dentro
+# dos limites do Grafana Cloud Free (10.000 séries ativas, 50 GB/mês de logs,
+# 50 GB/mês de traces, retenção de 14 dias):
+# - 2 coletores Alloy (1 DaemonSet + 1 Deployment singleton), sem node-exporter
+#   separado e sem TSDB/Grafana locais.
+# - Nenhum Service type: LoadBalancer e nenhum PVC novo.
+# - Credenciais lidas em runtime via `remote.kubernetes.secret` a partir de
+#   Secrets no namespace `monitoring` (nunca gravadas no histórico do Helm).
+#
+# Instalação/atualização (recomendado via script):
+#   ./scripts/install-monitoring.sh
+
+cluster:
+  name: oke-free
+
+global:
+  scrapeInterval: 60s
+  scrapeTimeout: 10s
+  maxCacheSize: 50000
+
+# Os destinos usam `secret.embed: true` combinados com `*From` referenciando o
+# componente top-level `remote.kubernetes.secret "grafana_cloud"` injetado via
+# `extraConfig` em ambos os coletores. Isso evita que o template 4.6.4 gere
+# referências para chaves opcionais ausentes (`ca`, `cert`, `key`, `tenantId`) e
+# mantém todas as credenciais fora do release Helm.
+destinations:
+  grafanaCloudMetrics:
+    type: prometheus
+    urlFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud.data["prometheus_url"])
+    auth:
+      type: basic
+      usernameFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud.data["prometheus_username"])
+      passwordFrom: remote.kubernetes.secret.grafana_cloud.data["api_token"]
+    secret:
+      embed: true
+    metricProcessingRulesBeforeWAL: true
+    metricProcessingRules: |
+      rule {
+        source_labels = ["__name__"]
+        regex = "(go_.*|promhttp_.*|alloy_.*|process_.*)"
+        action = "drop"
+      }
+
+  grafanaCloudLogs:
+    type: loki
+    urlFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud.data["loki_url"])
+    auth:
+      type: basic
+      usernameFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud.data["loki_username"])
+      passwordFrom: remote.kubernetes.secret.grafana_cloud.data["api_token"]
+    secret:
+      embed: true
+
+  grafanaCloudOtlp:
+    type: otlp
+    protocol: http
+    urlFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud.data["otlp_url"])
+    metrics:
+      enabled: true
+    logs:
+      enabled: true
+    traces:
+      enabled: true
+    auth:
+      type: basic
+      usernameFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud.data["otlp_username"])
+      passwordFrom: remote.kubernetes.secret.grafana_cloud.data["api_token"]
+    secret:
+      embed: true
+
+collectors:
+  alloy-agent:
+    presets: [daemonset, linux-host-monitor]
+    extraConfig: |
+      remote.kubernetes.secret "grafana_cloud" {
+        name      = "grafana-cloud-credentials"
+        namespace = "monitoring"
+      }
+    alloy:
+      mounts:
+        varlog: true
+        dockercontainers: false
+      resources:
+        requests:
+          cpu: 30m
+          memory: 96Mi
+        limits:
+          cpu: 250m
+          memory: 256Mi
+
+  alloy-cluster:
+    presets: [singleton, otel-receiver]
+    extraConfig: |
+      remote.kubernetes.secret "grafana_cloud" {
+        name      = "grafana-cloud-credentials"
+        namespace = "monitoring"
+      }
+    alloy:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 160Mi
+        limits:
+          cpu: 350m
+          memory: 384Mi
+
+telemetryServices:
+  kube-state-metrics:
+    deploy: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+  node-exporter:
+    deploy: false
+
+alloy-operator:
+  deploy: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+clusterMetrics:
+  enabled: true
+  collector: alloy-cluster
+  destinations: [grafanaCloudMetrics]
+  kubelet:
+    enabled: true
+    metricsTuning:
+      useDefaultAllowList: true
+      excludeMetrics:
+        - "kubelet_cgroup_manager_duration_seconds_.*"
+        - "kubelet_pleg_.*"
+        - "kubelet_pod_start_duration_seconds_.*"
+        - "kubelet_pod_worker_duration_seconds_.*"
+        - "rest_client_requests_total"
+        - "go_goroutines"
+  kubeletResource:
+    enabled: true
+  cadvisor:
+    enabled: true
+    metricsTuning:
+      useDefaultAllowList: true
+  kube-state-metrics:
+    enabled: true
+    metricsTuning:
+      useDefaultAllowList: true
+
+hostMetrics:
+  enabled: true
+  collector: alloy-agent
+  destinations: [grafanaCloudMetrics]
+  linuxHosts:
+    enabled: true
+    source: alloy
+    metricsTuning:
+      useDefaultAllowList: true
+
+clusterEvents:
+  enabled: true
+  collector: alloy-cluster
+  destinations: [grafanaCloudLogs]
+
+podLogsViaLoki:
+  enabled: true
+  collector: alloy-agent
+  destinations: [grafanaCloudLogs]
+  onlyGatherNewLogLines: true
+  alignServiceNameWithOTelSemConv: true
+  excludeNamespaces:
+    - kube-system
+    - monitoring
+  extraLogProcessingStages: |
+    stage.drop {
+      source = ""
+      expression = ".*(\"/health\"|\"/healthz\"|\"/ready\"|\"/ping\"|kube-probe).*"
+      drop_counter_reason = "healthcheck_noise"
+    }
+
+annotationAutodiscovery:
+  enabled: true
+  collector: alloy-cluster
+  destinations: [grafanaCloudMetrics]
+  namespaces:
+    - traefik
+  annotations:
+    scrape: "prometheus.io/scrape"
+    metricsPath: "prometheus.io/path"
+    metricsPortNumber: "prometheus.io/port"
+  services:
+    enabled: false
+  pods:
+    enabled: true
+  metricsTuning:
+    includeMetrics:
+      - "traefik_entrypoint_requests_total"
+      - "traefik_entrypoint_request_duration_seconds_.*"
+      - "traefik_router_requests_total"
+      - "traefik_router_request_duration_seconds_.*"
+      - "traefik_router_open_connections"
+      - "traefik_service_requests_total"
+      - "traefik_service_request_duration_seconds_.*"
+      - "traefik_service_server_up"
+      - "traefik_config_reloads_total"
+      - "traefik_tls_certs_not_after"
+      - "up"
+
+applicationObservability:
+  enabled: true
+  collector: alloy-cluster
+  destinations: [grafanaCloudOtlp]
+  alignServiceNameWithOTelSemConv: true
+  overrideUnknownServiceNames: true
+  receivers:
+    otlp:
+      grpc:
+        enabled: true
+        port: 4317
+      http:
+        enabled: true
+        port: 4318
+  connectors:
+    grafanaCloudMetrics:
+      enabled: true
+    spanMetrics:
+      enabled: true
+      aggregationCardinalityLimit: 300
+      metricsExpiration: 5m
+      dimensions:
+        - name: http.response.status_code
+        - name: http.request.method
+      events:
+        enabled: true
+        dimensions:
+          - name: exception.type
+      histogram:
+        enabled: true
+        type: explicit
+        unit: s
+        explicit:
+          buckets: ["50ms", "100ms", "250ms", "500ms", "1s", "2.5s", "5s"]
+
+integrations:
+  collector: alloy-cluster
+  destinations: [grafanaCloudMetrics]
+  mysql:
+    instances:
+      - name: oke-free-mysql
+        jobLabel: integration/mysql
+        logs:
+          enabled: false
+        exporter:
+          dataSource:
+            # Sobrescrito em tempo de instalação via:
+            # --set integrations.mysql.instances[0].exporter.dataSource.host="$MYSQL_HOST"
+            host: "REPLACE_WITH_MYSQL_IP"
+            protocol: tcp
+            port: 3306
+            tls: preferred
+            auth:
+              usernameKey: username
+              passwordKey: password
+          collectors:
+            heartbeat:
+              enabled: false
+            mysqlUser:
+              enabled: false
+            perfSchemaEventsStatements:
+              enabled: true
+              limit: 30
+              textLimit: 120
+              timeLimit: 86400
+        secret:
+          create: false
+          name: mysql-monitoring-credentials
+          namespace: monitoring
+        metrics:
+          enabled: true
+          tuning:
+            includeMetrics:
+              - "mysql_up"
+              - "mysql_global_status_uptime"
+              - "mysql_global_status_threads_.*"
+              - "mysql_global_status_connections"
+              - "mysql_global_status_aborted_.*"
+              - "mysql_global_status_max_used_connections"
+              - "mysql_global_variables_max_connections"
+              - "mysql_global_status_questions"
+              - "mysql_global_status_queries"
+              - "mysql_global_status_slow_queries"
+              - "mysql_global_status_commands_total"
+              - "mysql_global_status_innodb_.*"
+              - "mysql_global_variables_innodb_buffer_pool_size"
+              - "mysql_global_status_bytes_.*"
+              - "mysql_global_status_table_locks_.*"
+              - "mysql_global_status_created_tmp_.*"
+              - "mysql_perf_schema_events_statements_.*"
+              - "up"
+
+selfReporting:
+  enabled: false

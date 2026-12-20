@@ -1,0 +1,1045 @@
+{
+  "folderUid": "oke-always-free",
+  "groups": [
+    {
+      "name": "oke-availability",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "oke-node-not-ready",
+          "title": "NodeNotReady",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-availability",
+          "condition": "C",
+          "for": "2m",
+          "noDataState": "Alerting",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "cluster",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "Node Kubernetes não está Ready",
+            "description": "O node {{ $labels.node }} está com condição Ready=false ou ausente há mais de 2 minutos. Verifique status do node pool e eventos do cluster."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "kube_node_status_condition{condition=\"Ready\",status=\"true\"}",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-workload-unavailable",
+          "title": "WorkloadUnavailable",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-availability",
+          "condition": "C",
+          "for": "2m",
+          "noDataState": "NoData",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "kubernetes",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "Deployment com réplicas indisponíveis",
+            "description": "O deployment {{ $labels.namespace }}/{{ $labels.deployment }} está com menos réplicas disponíveis do que o especificado há mais de 2 minutos. Verifique rollout, readiness e logs no Loki."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "kube_deployment_spec_replicas{namespace=~\"autocommerce|invest-ai|pontto|prompt-expert|zap-agent|traefik|cloudflare\"} - kube_deployment_status_replicas_available{namespace=~\"autocommerce|invest-ai|pontto|prompt-expert|zap-agent|traefik|cloudflare\"}",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [0], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-autovitrine-billing-stale",
+          "title": "AutoVitrineBillingWorkerStale",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-availability",
+          "condition": "C",
+          "for": "3m",
+          "noDataState": "Alerting",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "autovitrine",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "Reconciliação Stripe sem execução recente",
+            "description": "O CronJob autocommerce/autocommerce-billing-live está sem execução bem-sucedida há mais de 5 minutos. Verifique o CronJob e eventos BILLING_*_RETRY nos logs do Loki."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(time() - kube_cronjob_status_last_successful_time{namespace=\"autocommerce\",cronjob=\"autocommerce-billing-live\"}) or (absent(kube_cronjob_status_last_successful_time{namespace=\"autocommerce\",cronjob=\"autocommerce-billing-live\"}) * 999999)",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [300], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-mysql-down",
+          "title": "MySQLDown",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-availability",
+          "condition": "C",
+          "for": "2m",
+          "noDataState": "Alerting",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "mysql",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "MySQL HeatWave inacessível pelo exporter",
+            "description": "A métrica mysql_up retornou 0 ou está ausente há mais de 2 minutos. Verifique o DB System na OCI, NSG porta 3306 e o Secret mysql-monitoring-credentials."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "mysql_up or (absent(mysql_up) * 0)",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "oke-resources",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "oke-node-mem-warning",
+          "title": "NodeHighMemoryWarning",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-resources",
+          "condition": "C",
+          "for": "10m",
+          "noDataState": "NoData",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "cluster",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Uso elevado de memória no node (> 85%)",
+            "description": "O node {{ $labels.instance }} está utilizando mais de 85% da RAM há 10 minutos."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [85], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-node-mem-critical",
+          "title": "NodeHighMemoryCritical",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-resources",
+          "condition": "C",
+          "for": "5m",
+          "noDataState": "NoData",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "cluster",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "Uso crítico de memória no node (> 92%)",
+            "description": "O node {{ $labels.instance }} está utilizando mais de 92% da RAM há 5 minutos. Risco iminente de OOMKill ou eviction de pods."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [92], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-node-high-cpu",
+          "title": "NodeHighCPU",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-resources",
+          "condition": "C",
+          "for": "10m",
+          "noDataState": "NoData",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "cluster",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Uso elevado de CPU no node (> 85%)",
+            "description": "O node {{ $labels.instance }} está acima de 85% de CPU média há 10 minutos."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))) * 100",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [85], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-node-disk-low",
+          "title": "NodeDiskSpaceLow",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-resources",
+          "condition": "C",
+          "for": "10m",
+          "noDataState": "NoData",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "cluster",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Pouco espaço em disco no node (< 15% livre)",
+            "description": "O filesystem raiz (/) do node {{ $labels.instance }} está com menos de 15% de espaço disponível há 10 minutos."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|ramfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!~\"tmpfs|ramfs\"}) * 100",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [15], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-pod-oomkilled",
+          "title": "PodOOMKilled",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-resources",
+          "condition": "C",
+          "for": "1m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "kubernetes",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Container finalizado por falta de memória (OOMKilled)",
+            "description": "O container {{ $labels.container }} do pod {{ $labels.namespace }}/{{ $labels.pod }} teve OOMKilled como último motivo de término. Revise limits.memory."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\"}",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [1], "type": "gte" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-mysql-high-connections",
+          "title": "MySQLHighConnections",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-resources",
+          "condition": "C",
+          "for": "5m",
+          "noDataState": "NoData",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "mysql",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Conexões MySQL acima de 80% do limite",
+            "description": "A instância {{ $labels.instance }} atingiu mais de 80% de max_connections por 5 minutos. Verifique pool de conexões das aplicações."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(mysql_global_status_threads_connected / mysql_global_variables_max_connections) * 100",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [80], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "oke-errors",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "oke-pod-frequent-restarts",
+          "title": "PodFrequentRestarts",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-errors",
+          "condition": "C",
+          "for": "2m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "kubernetes",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Pod reiniciando com frequência",
+            "description": "O container {{ $labels.container }} do pod {{ $labels.namespace }}/{{ $labels.pod }} reiniciou 3 ou mais vezes nos últimos 15 minutos."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 900, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "increase(kube_pod_container_status_restarts_total[15m])",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 900, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 900, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [3], "type": "gte" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-traefik-high-5xx",
+          "title": "TraefikHigh5xxRate",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-errors",
+          "condition": "C",
+          "for": "5m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "traefik",
+            "severity": "critical"
+          },
+          "annotations": {
+            "summary": "Taxa de erros HTTP 5xx acima de 5% no Traefik",
+            "description": "O router {{ $labels.router }} apresentou mais de 5% de respostas HTTP 5xx nos últimos 5 minutos (volume > 5 requisições). Consulte o dashboard Traefik e os access logs no Loki."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(sum by (router) (increase(traefik_router_requests_total{code=~\"5..\"}[5m])) / sum by (router) (increase(traefik_router_requests_total[5m]))) * 100 and sum by (router) (increase(traefik_router_requests_total[5m])) > 5",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [5], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-traefik-high-latency-p95",
+          "title": "TraefikHighLatencyP95",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-errors",
+          "condition": "C",
+          "for": "10m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "traefik",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Latência p95 acima de 2s no Traefik",
+            "description": "O router {{ $labels.router }} apresentou latência p95 superior a 2 segundos há 10 minutos."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "histogram_quantile(0.95, sum by (le, router) (rate(traefik_router_request_duration_seconds_bucket[5m]))) and sum by (router) (rate(traefik_router_requests_total[5m])) > 0.05",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [2], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-app-recurring-errors",
+          "title": "ApplicationRecurringErrors",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-errors",
+          "condition": "C",
+          "for": "5m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "applications",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Erros/exceções recorrentes nos logs da aplicação",
+            "description": "O serviço {{ $labels.namespace }}/{{ $labels.service_name }} registrou mais de 10 logs de erro ou exceção em 5 minutos no Loki."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__LOKI_UID__",
+              "model": {
+                "expr": "sum by (namespace, service_name) (count_over_time({cluster=\"oke-free\", namespace=~\"autocommerce|invest-ai|pontto|prompt-expert|zap-agent\"} |~ \"(?i)(exception|traceback|unhandled|panic|\\\"level\\\":\\\"(error|fatal|critical)\\\"|\\blevel=(error|fatal|critical)\\b)\" [5m]))",
+                "queryType": "instant",
+                "editorMode": "code",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [10], "type": "gt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-mysql-slow-queries",
+          "title": "MySQLSlowQueriesSpike",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-errors",
+          "condition": "C",
+          "for": "5m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "mysql",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Pico de consultas lentas no MySQL",
+            "description": "A instância {{ $labels.instance }} registrou 10 ou mais consultas lentas nos últimos 10 minutos. Verifique os top digests no dashboard MySQL HeatWave."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "increase(mysql_global_status_slow_queries[10m])",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [10], "type": "gte" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "oke-traefik-cert-expiring",
+          "title": "TraefikCertExpiringSoon",
+          "folderUID": "oke-always-free",
+          "ruleGroup": "oke-errors",
+          "condition": "C",
+          "for": "1h",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "labels": {
+            "service": "traefik",
+            "severity": "warning"
+          },
+          "annotations": {
+            "summary": "Certificado TLS próximo do vencimento (< 14 dias)",
+            "description": "Um certificado TLS servido pelo Traefik ({{ $labels.sans }}) expira em menos de 14 dias. Verifique cert-manager e Issuers Let's Encrypt."
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__PROM_UID__",
+              "model": {
+                "expr": "(traefik_tls_certs_not_after - time()) / 86400",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": { "mode": "dropNN" },
+                "refId": "B"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": { "params": [14], "type": "lt" },
+                    "operator": { "type": "and" },
+                    "query": { "params": ["C"] },
+                    "reducer": { "params": [], "type": "last" },
+                    "type": "query"
+                  }
+                ],
+                "refId": "C"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

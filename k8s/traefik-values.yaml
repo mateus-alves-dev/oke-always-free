@@ -34,7 +34,34 @@ resources:
     memory: 64Mi
   limits:
     cpu: 300m
-    memory: 512Mi
+    memory: 256Mi
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+    buckets: "0.05,0.1,0.3,0.5,1.0,2.5,5.0"
+
+accessLog:
+  enabled: true
+  format: json
+  fields:
+    defaultMode: keep
+    headers:
+      defaultMode: drop
+    queryParameters:
+      defaultMode: drop
+
+tracing:
+  serviceName: traefik
+  sampleRate: 0.2
+  otlp:
+    enabled: true
+    http:
+      enabled: true
+      endpoint: http://k8s-monitoring-alloy-cluster.monitoring.svc.cluster.local:4318/v1/traces
 
 service:
   annotations:

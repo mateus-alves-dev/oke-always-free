@@ -1,0 +1,205 @@
+{
+  "uid": "oke-mysql-heatwave",
+  "title": "MySQL HeatWave — OKE Always Free",
+  "description": "Disponibilidade, conexões, consultas lentas, top digests (performance_schema), InnoDB e tráfego do MySQL.Free.",
+  "tags": ["oke", "mysql", "heatwave"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Status MySQL",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "refId": "A", "expr": "mysql_up" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "DOWN", "color": "red" },
+                "1": { "text": "UP", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Uptime",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "refId": "A", "expr": "mysql_global_status_uptime" }],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Conexões Ativas",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "refId": "A", "expr": "mysql_global_status_threads_connected" }],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Uso de max_connections",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(mysql_global_status_threads_connected / mysql_global_variables_max_connections) * 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 60 },
+              { "color": "red", "value": 80 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Consultas Lentas (1h)",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "refId": "A", "expr": "increase(mysql_global_status_slow_queries[1h])" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 5 },
+              { "color": "red", "value": 20 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "InnoDB Buffer Pool Hit Ratio",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (1 - (rate(mysql_global_status_innodb_buffer_pool_reads[5m]) / clamp_min(rate(mysql_global_status_innodb_buffer_pool_read_requests[5m]), 0.0001)))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 90 },
+              { "color": "green", "value": 98 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Conexões e Threads",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "refId": "A", "expr": "mysql_global_status_threads_connected", "legendFormat": "connected" },
+        { "refId": "B", "expr": "mysql_global_status_threads_running", "legendFormat": "running" },
+        { "refId": "C", "expr": "mysql_global_status_max_used_connections", "legendFormat": "max_used" },
+        { "refId": "D", "expr": "mysql_global_variables_max_connections", "legendFormat": "max_connections" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Consultas/s e Comandos (SELECT/INSERT/UPDATE/DELETE)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "refId": "A", "expr": "rate(mysql_global_status_questions[$__rate_interval])", "legendFormat": "questions/s" },
+        { "refId": "B", "expr": "rate(mysql_global_status_queries[$__rate_interval])", "legendFormat": "queries/s" },
+        { "refId": "C", "expr": "rate(mysql_global_status_commands_total{command=~\"select|insert|update|delete\"}[$__rate_interval])", "legendFormat": "{{command}}/s" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Consultas Lentas e Conexões Abortadas",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "refId": "A", "expr": "increase(mysql_global_status_slow_queries[5m])", "legendFormat": "slow_queries (5m)" },
+        { "refId": "B", "expr": "increase(mysql_global_status_aborted_connects[5m])", "legendFormat": "aborted_connects (5m)" },
+        { "refId": "C", "expr": "increase(mysql_global_status_aborted_clients[5m])", "legendFormat": "aborted_clients (5m)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "InnoDB — Locks, Tabelas Temporárias em Disco e Rede",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "refId": "A", "expr": "rate(mysql_global_status_innodb_row_lock_waits[$__rate_interval])", "legendFormat": "row_lock_waits/s" },
+        { "refId": "B", "expr": "rate(mysql_global_status_created_tmp_disk_tables[$__rate_interval])", "legendFormat": "tmp_disk_tables/s" },
+        { "refId": "C", "expr": "rate(mysql_global_status_table_locks_waited[$__rate_interval])", "legendFormat": "table_locks_waited/s" },
+        { "refId": "D", "expr": "rate(mysql_global_status_bytes_received[$__rate_interval])", "legendFormat": "bytes_in/s" },
+        { "refId": "E", "expr": "rate(mysql_global_status_bytes_sent[$__rate_interval])", "legendFormat": "bytes_out/s" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Top 15 Digests por Tempo Total (performance_schema)",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(15, increase(mysql_perf_schema_events_statements_seconds_total[1h]))",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 3 }, "overrides": [] }
+    }
+  ]
+}

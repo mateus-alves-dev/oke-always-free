@@ -76,6 +76,14 @@ O WARP opera em modo *include*: apenas os IPs `/32` da API privada e do MySQL pa
 
 Para automatizar os deploys das aplicações pelo GitHub Actions sem abrir a porta `6443` do OKE para a internet, o cluster usa o **Actions Runner Controller (ARC)** no namespace `arc-systems` / `arc-runners` com `minRunners: 0` e uma `ServiceAccount` de privilégio mínimo por aplicação (`autovitrine-deploy`, `pontto-deploy`, `prompt-expert-deploy`). Siga o [guia do ARC](k8s/actions-runners/README.md) e execute `./scripts/install-arc-runners.sh` após criar o Secret `oke-arc-github`.
 
+## Observabilidade com Grafana Cloud Free
+
+O cluster envia métricas (nós, pods, Traefik por router/domínio e MySQL HeatWave), logs centralizados (aplicações, eventos Kubernetes e access logs JSON do Traefik) e traces OpenTelemetry (`:4317` gRPC / `:4318` HTTP) para o **Grafana Cloud Free** usando dois coletores **Grafana Alloy** (`grafana/k8s-monitoring`), sem criar Load Balancer extra nem PVCs. Siga o [guia de monitoramento](k8s/monitoring/README.md) e utilize:
+
+- `./scripts/set-grafana-cloud-secrets.sh` para gravar os Secrets com entrada oculta.
+- `./scripts/install-monitoring.sh` para instalar/atualizar o Alloy e o Traefik e validar o LB único.
+- `./scripts/sync-grafana-cloud.sh` para provisionar pasta, Contact Point de e-mail, alertas e dashboards via API.
+
 ## Acesso ao MySQL
 
 O endpoint do MySQL tem **somente IP privado**. A subnet privada não herda as regras de entrada da lista padrão da VCN. O NSG do banco aceita TCP/3306 apenas do NSG dos workers (pods do cluster) e do IP privado do Bastion. A porta MySQL X Protocol (33060) não está liberada. Uma política IAM específica permite que o próprio serviço MySQL associe seu VNIC a esse NSG.
