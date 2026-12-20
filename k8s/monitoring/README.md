@@ -101,6 +101,7 @@ Dicas práticas:
 - O Traefik já inicia o trace na borda (`sampleRate: 0.2`) e propaga o header W3C `traceparent`; ao usar `tracecontext`, os spans internos da app aparecem ligados ao trace da requisição HTTP no Tempo.
 - Inclua `trace_id` e `span_id` nos logs JSON da aplicação para correlacionar **Logs ↔ Traces** diretamente no Grafana Explore.
 - O `podLogsViaLoki` já coleta `stdout`/`stderr` de todas as aplicações (exceto `kube-system` e `monitoring`) e descarta ruído de healthchecks (`/health`, `/healthz`, `/ready`, `/ping`, `kube-probe`).
+- O `applicationObservability` também descarta spans e spanmetrics de healthcheck/readiness (`/health`, `/health/ready`, `/api/health`, `/api/ready`, `/ready`, `/healthz`, `/livez`, `/readyz`, `/ping`, `kube-probe` e consultas `SELECT 1` / `PING` de readiness) tanto das apps quanto do Traefik.
 
 ## 7. Monitoramento externo opcional (Synthetic Monitoring)
 

@@ -258,6 +258,26 @@ applicationObservability:
         unit: s
         explicit:
           buckets: ["50ms", "100ms", "250ms", "500ms", "1s", "2.5s", "5s"]
+  traces:
+    transforms:
+      span:
+        # Marca spans de healthcheck/readiness (apps, Traefik, kube-probe e consultas
+        # de readiness) antes do spanmetrics e do filtro de traces, eliminando ruído
+        # tanto no Tempo quanto nos painéis de traces_span_metrics_*.
+        - 'set(attributes["healthcheck.drop"], true) where attributes["url.path"] != nil and IsMatch(attributes["url.path"], "^/(api/)?(health|healthz|livez|ready|readyz|ping)(/ready|/live)?$")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["http.target"] != nil and IsMatch(attributes["http.target"], "^/(api/)?(health|healthz|livez|ready|readyz|ping)(/ready|/live)?(\\?.*)?$")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["http.route"] != nil and IsMatch(attributes["http.route"], "^/(api/)?(health|healthz|livez|ready|readyz|ping)(/ready|/live)?$")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["next.route"] != nil and IsMatch(attributes["next.route"], "^/(api/)?(health|healthz|livez|ready|readyz|ping)(/ready|/live)?$")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["next.span_name"] != nil and IsMatch(attributes["next.span_name"], "/(api/)?(health|healthz|livez|ready|readyz|ping)(/ready|/live)?($|\\?)")'
+        - 'set(attributes["healthcheck.drop"], true) where IsMatch(name, "^(GET|HEAD|middleware GET|middleware HEAD|executing api route \\(app\\)) /(api/)?(health|healthz|livez|ready|readyz|ping)(/ready|/live)?$")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["user_agent.original"] != nil and IsMatch(attributes["user_agent.original"], "^kube-probe/")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["http.user_agent"] != nil and IsMatch(attributes["http.user_agent"], "^kube-probe/")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["db.statement"] != nil and IsMatch(attributes["db.statement"], "(?i)^(select 1( as ready)?|ping)$")'
+        - 'set(attributes["healthcheck.drop"], true) where attributes["db.query.text"] != nil and IsMatch(attributes["db.query.text"], "(?i)^(select 1( as ready)?|ping)$")'
+        - 'set(attributes["span.metrics.skip"], true) where attributes["healthcheck.drop"] == true'
+    filters:
+      span:
+        - 'attributes["healthcheck.drop"] == true'
 
 integrations:
   collector: alloy-cluster
